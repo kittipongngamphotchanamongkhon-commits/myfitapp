@@ -2,7 +2,7 @@
 .
 How to install
 .
-1.Download these files in ZIP
+1.Download “myfitapp.html” 
 2.Open “myfitapp.html” using your browser
 3.Enjoy!
 .
