@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitAI Medical-Safe Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #0052cc; --safe: #2ecc71; --danger: #e74c3c; --warning: #f39c12; --bg: #f4f7f9; }
+        body { font-family: 'Kanit', sans-serif; background: var(--bg); margin: 0; padding: 15px; }
+        .container { max-width: 1000px; margin: auto; }
+
+        /* Unified Card */
+        .card { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .profile-header { border-left: 10px solid var(--primary); padding-left: 20px; margin-bottom: 20px; }
+        
+        .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .full-width { grid-column: span 2; }
+        label { font-weight: 600; color: #444; margin-bottom: 5px; display: block; }
+        input, textarea { width: 100%; padding: 12px; border: 2px solid #edf0f2; border-radius: 12px; font-family: 'Kanit'; box-sizing: border-box; font-size: 16px; transition: 0.3s; }
+        textarea { height: 80px; border-color: var(--warning); }
+        input:focus, textarea:focus { border-color: var(--primary); outline: none; background: #fff; }
+
+        /* AI Analysis Display */
+        .ai-status-box { background: #fff4e5; border-radius: 15px; padding: 15px; margin-top: 20px; display: none; border: 1px solid #ffe0b2; }
+        .tag { display: inline-block; padding: 4px 12px; background: var(--danger); color: white; border-radius: 20px; font-size: 0.8rem; margin-right: 5px; }
+        .tag-safe { background: var(--safe); }
+
+        /* Weekly Grid */
+        .day-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px; }
+        .day-card { background: white; border-radius: 20px; padding: 18px; border: 1px solid #eee; transition: 0.3s; }
+        .day-card:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+        .day-title { font-size: 1.2rem; font-weight: 600; color: var(--primary); border-bottom: 2px solid #f4f7f9; padding-bottom: 10px; margin-bottom: 12px; }
+
+        /* Exercise Items */
+        .ex-list { list-style: none; padding: 0; }
+        .ex-item { display: flex; align-items: center; padding: 10px; background: #fdfdfd; border-radius: 10px; margin-bottom: 8px; border: 1px solid #f0f0f0; }
+        .ex-item input { margin-right: 12px; width: 18px; height: 18px; }
+        .ex-item span { flex: 1; font-size: 0.95rem; }
+        .pt-badge { font-size: 0.7rem; background: #e8f5e9; color: #2e7d32; padding: 2px 6px; border-radius: 4px; margin-left: 5px; font-weight: bold; }
+
+        /* Buttons */
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        .btn { flex: 1; padding: 15px; border: none; border-radius: 12px; cursor: pointer; font-family: 'Kanit'; font-weight: 600; font-size: 1rem; transition: 0.3s; }
+        .btn-ai { background: var(--primary); color: white; }
+        .btn-pdf { background: #34495e; color: white; }
+        .btn-save { background: var(--safe); color: white; width: 100%; margin-top: 20px; }
+
+        .disclaimer { font-size: 0.75rem; color: #888; text-align: center; margin-top: 15px; line-height: 1.4; }
+
+        @media print { .no-print { display: none !important; } .container { max-width: 100%; } .day-card { break-inside: avoid; margin-bottom: 20px; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card no-print">
+        <div class="profile-header">
+            <h2 style="margin:0;">🏥 FitAI: ระบบวิเคราะห์การฝึกแบบปลอดภัย</h2>
+            <p style="margin:5px 0 0 0; color:#666;">เน้นท่าออกกำลังกายตามอาการและข้อจำกัดทางการแพทย์</p>
+        </div>
+
+        <div class="input-grid">
+            <div>
+                <label>น้ำหนัก (กก.)</label>
+                <input type="number" id="weight" placeholder="เช่น 70">
+            </div>
+            <div>
+                <label>ส่วนสูง (ซม.)</label>
+                <input type="number" id="height" placeholder="เช่น 175">
+            </div>
+            <div class="full-width">
+                <label>🚑 ระบุอาการบาดเจ็บ หรือ ข้อจำกัด (สำคัญมาก)</label>
+                <textarea id="symptoms" placeholder="เช่น ปวดเข่าเวลางอ, กระดูกทับเส้นปวดหลัง, นิ้วล็อค, ปวดบ่าร้าวลงแขน..."></textarea>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-ai" onclick="generateMedicalSafePlan()">🪄 วิเคราะห์และจัดตารางการฝึก</button>
+            <button class="btn btn-pdf" onclick="window.print()">🖨️ พิมพ์แผนการฝึก (PDF)</button>
+        </div>
+
+        <div id="aiAnalysis" class="ai-status-box"></div>
+    </div>
+
+    <div class="day-grid" id="planGrid"></div>
+
+    <button class="btn btn-save no-print" onclick="saveToDevice()">💾 บันทึกตารางลงเครื่อง</button>
+    
+    <p class="disclaimer">
+        * หมายเหตุ: แผนการฝึกนี้สร้างโดยระบบ AI เพื่อเป็นแนวทางเบื้องต้น หากมีอาการปวดเฉียบพลันขณะปฏิบัติ ให้หยุดทันทีและปรึกษาแพทย์หรือนักกายภาพบำบัด
+    </p>
+</div>
+
+<script>
+    // ฐานข้อมูลท่าออกกำลังกายแยกตามความปลอดภัยและหมวดหมู่โรงพยาบาล
+    const medicalLibrary = {
+        knee_pt: ["Quad Sets (เกร็งหน้าขาค้างไว้ 10 วิ)", "Straight Leg Raise (นอนยกขาเหยียดตรง)", "Seated Leg Extension (นั่งเตะขาเบาๆ)", "Heel Slides (นอนชันเข่าสไลด์ส้นเท้า)"],
+        back_pt: ["Pelvic Tilt (นอนเกร็งหน้าท้องกดหลังติดพื้น)", "Bird-Dog (ท่าคลานยกแขนและขาตรงข้าม)", "Cat-Cow Stretch", "Knee to Chest (นอนกอดเข่าชิดอก)"],
+        neck_shoulder_pt: ["Chin Tuck (เก็บคางลดคอยื่น)", "Scapular Squeeze (หนีบสะบัก)", "Wall Crawl (เอานิ้วไต่กำแพง)", "Neck Stretch (ยืดกล้ามเนื้อคอข้างลำตัว)"],
+        office_syndrome: ["Chest Stretch (ยืดกล้ามเนื้ออกตรงวงกบประตู)", "Seated Row (ใช้ยางยืดดึงศอกไปด้านหลัง)", "Shoulder Rolls"],
+        safe_cardio: ["เดินช้าต่อเนื่อง 20 นาที", "ปั่นจักรยานแบบเอนปั่น (Recumbent)", "แกว่งแขนเบาๆ 15 นาที"],
+        general_strength: ["Squat 15 ครั้ง", "Push-ups 10 ครั้ง", "Lunges 10 ครั้ง/ข้าง", "Plank 30 วินาที"]
+    };
+
+    // ท่าที่ต้องระวัง (อันตรายสำหรับบางอาการ)
+    const dangerousMoves = {
+        knee: ["Squat", "Lunges", "วิ่ง", "กระโดด", "Jumping", "Burpees"],
+        back: ["Crunch", "Sit-up", "ยกน้ำหนักหนัก", "Twist", "บิดตัว"],
+        shoulder: ["Push-ups", "Plank", "ยกของเหนือหัว"]
+    };
+
+    function init() {
+        const grid = document.getElementById('planGrid');
+        for(let i=0; i<7; i++) {
+            grid.innerHTML += `
+                <div class="day-card">
+                    <div class="day-title">${["จันทร์","อังคาร","พุธ","พฤหัส","ศุกร์","เสาร์","อาทิตย์"][i]}</div>
+                    <ul class="ex-list" id="list-${i}"></ul>
+                </div>`;
+        }
+        loadData();
+    }
+
+    function generateMedicalSafePlan() {
+        const symp = document.getElementById('symptoms').value.toLowerCase();
+        const w = document.getElementById('weight').value;
+        const h = document.getElementById('height').value / 100;
+        
+        if(!w || !h) return alert("กรุณากรอกข้อมูลร่างกาย");
+
+        const bmi = (w/(h*h)).toFixed(1);
+        let bannedKeywords = [];
+        let recommendedPool = [...medicalLibrary.safe_cardio]; // เริ่มต้นจากคาร์ดิโอที่ปลอดภัย
+
+        // 1. วิเคราะห์อาการและตั้งกฎความปลอดภัย (Blacklist)
+        if(symp.includes("เข่า") || symp.includes("ขา")) {
+            bannedKeywords = [...dangerousMoves.knee];
+            recommendedPool = [...recommendedPool, ...medicalLibrary.knee_pt];
+        }
+        if(symp.includes("หลัง") || symp.includes("เอว")) {
+            bannedKeywords = [...bannedKeywords, ...dangerousMoves.back];
+            recommendedPool = [...recommendedPool, ...medicalLibrary.back_pt];
+        }
+        if(symp.includes("ไหล่") || symp.includes("บ่า") || symp.includes("คอ")) {
+            bannedKeywords = [...bannedKeywords, ...dangerousMoves.shoulder];
+            recommendedPool = [...recommendedPool, ...medicalLibrary.neck_shoulder_pt, ...medicalLibrary.office_syndrome];
+        }
+
+        // หากไม่มีอาการบาดเจ็บ ให้ใส่ท่าสร้างกล้ามเนื้อทั่วไปได้
+        if(bannedKeywords.length === 0) {
+            recommendedPool = [...recommendedPool, ...medicalLibrary.general_strength];
+        } else {
+            // กรองท่าอันตรายออกจาก Pool พื้นฐาน
+            recommendedPool = recommendedPool.filter(task => 
+                !bannedKeywords.some(bad => task.includes(bad))
+            );
+        }
+
+        // แสดงสถานะการวิเคราะห์
+        const status = document.getElementById('aiAnalysis');
+        status.style.display = "block";
+        status.innerHTML = `
+            <strong>🩺 ผลวิเคราะห์ความปลอดภัย:</strong> BMI ${bmi}<br>
+            <strong>🚫 งดท่าที่มี:</strong> ${bannedKeywords.length > 0 ? bannedKeywords.map(b => `<span class="tag">${b}</span>`).join('') : "ไม่มี (ฝึกได้ตามปกติ)"}<br>
+            <strong>✅ เน้นท่าจาก:</strong> <span class="tag tag-safe">Physical Therapy / Rehabilitation</span>
+        `;
+
+        // สุ่มท่าลงตาราง 7 วัน
+        for(let i=0; i<7; i++) {
+            const list = document.getElementById(`list-${i}`);
+            list.innerHTML = "";
+            let dailyTasks = recommendedPool.sort(() => 0.5 - Math.random()).slice(0, 4);
+            dailyTasks.forEach(task => {
+                const isPT = task.includes("(") || task.includes(" Stretch");
+                list.innerHTML += `
+                    <li class="ex-item">
+                        <input type="checkbox">
+                        <span>${task} ${isPT ? '<span class="pt-badge">PT</span>' : ''}</span>
+                    </li>`;
+            });
+        }
+    }
+
+    function saveToDevice() {
+        const data = {
+            w: document.getElementById('weight').value,
+            h: document.getElementById('height').value,
+            s: document.getElementById('symptoms').value,
+            p: Array.from({length:7}, (_,i) => 
+                Array.from(document.querySelectorAll(`#list-${i} li`)).map(li => ({
+                    t: li.querySelector('span').innerText,
+                    c: li.querySelector('input').checked
+                }))
+            )
+        };
+        localStorage.setItem('FitAI_Medical_V6', JSON.stringify(data));
+        alert("บันทึกข้อมูลเรียบร้อย");
+    }
+
+    function loadData() {
+        const saved = localStorage.getItem('FitAI_Medical_V6');
+        if(!saved) return;
+        const d = JSON.parse(saved);
+        document.getElementById('weight').value = d.w;
+        document.getElementById('height').value = d.h;
+        document.getElementById('symptoms').value = d.s;
+        d.p.forEach((day, i) => {
+            const list = document.getElementById(`list-${i}`);
+            day.forEach(ex => {
+                list.innerHTML += `<li class="ex-item"><input type="checkbox" ${ex.c?'checked':''}><span>${ex.t}</span></li>`;
+            });
+        });
+    }
+
+    init();
+</script>
+</body>
+</html>
